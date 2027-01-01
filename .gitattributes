@@ -1,0 +1,7 @@
+* text=auto eol=lf
+gradlew text eol=lf
+gradlew.bat text eol=crlf
+# Preserve the input bytes used to build the offline page on every platform.
+app/src/main/assets/** -text
+*.png binary
+*.jar binary

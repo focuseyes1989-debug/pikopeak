@@ -1,0 +1,22 @@
+/.gradle/
+/.idea/
+**/build/
+*.iml
+local.properties
+*.jks
+*.keystore
+*.apk
+*.aab
+*.idsig
+__pycache__/
+*.py[cod]
+/.venv/
+
+# Game builds and device recordings are distributed separately.
+/dist/*
+!/dist/Redmi-Nubia-Level11-2.14.0.png
+!/dist/Redmi-2Players.png
+!/dist/Redmi-Map.png
+!/dist/Road-10-11.png
+!/dist/World-Creeps.png
+!/dist/World-Bosses.png

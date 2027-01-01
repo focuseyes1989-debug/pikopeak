@@ -1,0 +1,38 @@
+apply plugin: 'com.android.application'
+
+// Package the same offline page for both Android and desktop, without network requests.
+def gameSources = file("src/main/assets")
+def bundledAssets = layout.buildDirectory.dir("generated/piko-game")
+def packGame = tasks.register("packGame") {
+    inputs.dir(gameSources)
+    outputs.dir(bundledAssets)
+    doLast {
+        def page = new File(gameSources, "index.html").getText("UTF-8")
+        def output = new File(bundledAssets.get().asFile, "index.html")
+        output.parentFile.mkdirs()
+        output.setText(page.replaceAll(/<script src="([a-z]+\.js)"><\/script>/) { tag, name ->
+            "<script>\n" + new File(gameSources, name).getText("UTF-8") + "\n</script>"
+        }, "UTF-8")
+    }
+}
+
+android {
+    namespace 'com.pikopeak.game'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'com.pikopeak.game'
+        minSdk 24
+        targetSdk 35
+        versionCode 20
+        versionName '2.14.0'
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    sourceSets.main.assets.srcDirs = [bundledAssets]
+}
+
+tasks.named("preBuild").configure { dependsOn(packGame) }

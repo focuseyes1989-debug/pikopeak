@@ -1,0 +1,151 @@
+// Run with node tools/progress_test.js. Work entirely with an in-memory save.
+'use strict';
+const assert=require('node:assert/strict');
+const Progress=require('../app/src/main/assets/progress.js');
+const v1='piko.peak.v1',v2='piko.peak.v2';
+const db=new Map();
+const storage={getItem:key=>db.get(key)||null,setItem:(key,value)=>db.set(key,value)};
+const old=JSON.stringify({sound:false,unlocked:2,stars:[3,1,0],englishHelp:true});
+db.set(v1,old);
+let save=Progress.load(storage);
+assert.deepEqual(save.stars,[3,1,0,0,0,0,0,0,0,0]);
+assert.equal(save.unlocked,2);
+assert.equal(Progress.continueIndex(save),2);
+assert.equal(Progress.isOpen(save,10),false);
+assert.equal(save.sound,false);
+assert.equal(save.vibration,true);
+assert.equal(save.threeD,false);
+save.threeD=true;
+save.vibration=false;
+assert.equal(save.englishHelp,true);
+assert.equal(save.wallet,20);
+assert.ok(Progress.save(storage,save));
+assert.equal(db.get(v1),old);
+const [outfits,powers,extras]=Progress.catalogs;
+assert.equal(Progress.purchase(save,outfits[2]),false);
+assert.equal(save.wallet,20);
+assert.ok(Progress.purchase(save,outfits[1]));
+assert.equal(save.wallet,0);
+assert.ok(Progress.save(storage,save));
+save=Progress.load(storage);
+assert.equal(save.vibration,false);
+assert.equal(save.threeD,true);
+assert.equal(save.skin,'rose');
+assert.equal(save.wallet,0);
+assert.equal(Progress.finish(save,2,2,30),10);
+assert.equal(save.unlocked,3);
+assert.equal(Progress.finish(save,2,1,20),0);
+assert.equal(save.stars[2],2);
+assert.equal(save.wallet,60);
+assert.ok(Progress.purchase(save,powers[2]));
+assert.equal(save.starter,'wings');
+assert.equal(save.wallet,5);
+assert.ok(Progress.purchase(save,powers[2]));
+assert.equal(save.starter,null);
+assert.ok(Progress.purchase(save,powers[2]));
+assert.equal(save.wallet,5);
+assert.ok(!Progress.purchase(save,extras[0]));
+assert.equal(Progress.finish(save,9,0,21),0);
+assert.ok(save.finished);
+assert.equal(save.unlocked,9);
+assert.equal(Progress.isOpen(save,10),true);
+assert.equal(Progress.continueIndex(save),10);
+assert.ok(Progress.save(storage,save));
+assert.deepEqual(Progress.load(storage),save);
+// Simulate a save from before the Lantern Trails update.
+delete save.trails;
+db.set(v2,JSON.stringify(save));
+const upgraded=Progress.load(storage);
+const {trails,...original}=upgraded;
+assert.deepEqual(original,save);
+assert.equal(Progress.trailCount,32);
+assert.equal(Progress.total,42);
+assert.equal(Progress.worlds.length,8);
+assert.equal(Progress.perWorld,4);
+assert.deepEqual(trails,{unlocked:0,stars:Array(32).fill(0),finished:false});
+assert.equal(Progress.finish(upgraded,10,2,22),10);
+assert.equal(Progress.finish(upgraded,10,1,6),0);
+assert.equal(upgraded.wallet,save.wallet+38);
+assert.equal(trails.unlocked,1);
+assert.deepEqual(upgraded.stars,save.stars);
+assert.equal(Progress.finish(upgraded,17,0,20),0);
+assert.ok(!trails.finished);
+assert.equal(trails.unlocked,8);
+assert.ok(Progress.save(storage,upgraded));
+assert.deepEqual(Progress.load(storage),upgraded);
+for(const [unlocked,finished,start] of [[0,false,0],[5,false,5],[7,false,7],[7,true,8]]){
+  const oldStars=Array.from({length:8},(_,i)=>i<unlocked?3:0);
+  const legacy={...save,trails:{unlocked,finished,stars:oldStars}};
+  db.set(v2,JSON.stringify(legacy));
+  const converted=Progress.load(storage);
+  assert.deepEqual(converted.trails,{unlocked:start,finished:false,stars:[...oldStars,...Array(24).fill(0)]});
+  assert.equal(Progress.continueIndex(converted),10+start);
+  assert.equal(converted.wallet,legacy.wallet);
+  assert.deepEqual(converted.owned,legacy.owned);
+  assert.equal(converted.skin,legacy.skin);
+  assert.ok(Progress.save(storage,converted));
+  assert.deepEqual(Progress.load(storage),converted);
+}
+// Every clear opens exactly one successor, even with a save/reload each time.
+let fresh=Progress.load(null);
+for(const invalid of [-1,0.5,NaN,undefined,null,'0',42,100]){
+  assert.equal(Progress.isOpen(fresh,invalid),false);
+}
+for(let i=0;i<42;i++){
+  assert.equal(Progress.stageCode(i),String(i+1));
+  assert.equal(Progress.continueIndex(fresh),i);
+  for(let j=0;j<42;j++)assert.equal(Progress.isOpen(fresh,j),j<=i);
+  assert.equal(fresh.unlocked,Math.min(i,9));
+  assert.equal(fresh.trails.unlocked,Math.max(i-10,0));
+  assert.equal(fresh.finished,i>=10);
+  assert.equal(fresh.trails.finished,false);
+  assert.equal(Progress.finish(fresh,i,3,10),15);
+  assert.equal(Progress.finish(fresh,i,3,0),0);
+  assert.ok(Progress.save(storage,fresh));
+  const loaded=Progress.load(storage);
+  assert.deepEqual(loaded,fresh);
+  fresh=loaded;
+}
+assert.ok(fresh.trails.finished&&fresh.finished&&!fresh.intro);
+assert.equal(Progress.continueIndex(fresh),41);
+assert.equal(fresh.wallet,25*42);
+assert.equal([...fresh.stars,...fresh.trails.stars].reduce((sum,n)=>sum+n),126);
+db.delete(v2);
+db.set(v1,JSON.stringify({sound:true,unlocked:2,stars:[3,2,1]}));
+assert.equal(Progress.load(storage).unlocked,3);
+db.clear();
+assert.equal(Progress.load(storage).wallet,0);
+assert.equal(Progress.load(storage).unlocked,0);
+// Reaching level 10 without finishing it is insufficient to enter level 11.
+const zeroStars=Progress.load(null);
+for(let i=0;i<9;i++)Progress.finish(zeroStars,i,0,0);
+assert.equal(Progress.continueIndex(zeroStars),9);
+assert.ok(!Progress.isOpen(zeroStars,10));
+Progress.finish(zeroStars,9,0,0);
+assert.equal(Progress.continueIndex(zeroStars),10);
+assert.ok(Progress.isOpen(zeroStars,10));
+// Before the merge, a player could start the lantern levels independently.
+// Preserve both unlock ranges and the obsolete optional selection on import.
+for(const preference of [undefined,false,true]){
+  const split=Progress.load(null);
+  split.unlocked=2;
+  split.trails.unlocked=8;
+  split.wallet=1588;
+  if(preference!==undefined)split.lastTrail=preference;
+  assert.ok(Progress.save(storage,split));
+  const imported=Progress.load(storage);
+  assert.deepEqual(imported,split);
+  assert.equal(Progress.continueIndex(imported),18);
+  for(let i=0;i<42;i++)assert.equal(Progress.isOpen(imported,i),i<=2||i>=10&&i<=18);
+  Progress.finish(imported,2,2,0);
+  assert.equal(Progress.continueIndex(imported),18);
+  assert.equal(imported.lastTrail,preference);
+  for(let i=3;i<10;i++)Progress.finish(imported,i,3,0);
+  assert.equal(Progress.continueIndex(imported),18);
+  assert.equal(imported.trails.unlocked,8);
+}
+const starsOnly=Progress.load(null);
+starsOnly.trails.stars[0]=1;
+assert.ok(Progress.isOpen(starsOnly,10));
+assert.equal(Progress.continueIndex(starsOnly),10);
+console.log('42 sequential unlocks, legacy split saves, imports, wallet, bonuses and purchases passed.');

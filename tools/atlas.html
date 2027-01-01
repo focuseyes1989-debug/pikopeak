@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="my">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lantern Trails · Piko Peak</title>
+<style>
+*{box-sizing:border-box}
+html{min-height:100%;background:linear-gradient(165deg,#20183e,#111b32 65%,#10172f);color:#fff1cf}
+body{max-width:1560px;margin:auto;padding:clamp(12px,3vw,46px);font:600 15px/1.65 system-ui,"Myanmar Text",sans-serif}
+header,nav,section{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header{justify-content:space-between;border-bottom:1px solid #434164;padding-bottom:15px}
+h1,h2{margin:0;font:900 clamp(19px,2.2vw,32px)/1.3 system-ui,sans-serif;letter-spacing:.025em}
+h1{color:#ffdf7c}
+em{color:#ff799c;font-style:normal}
+small{color:#a2c7e8;font:700 12px monospace;letter-spacing:2px}
+p{font-size:14px;color:#c6d6e9;margin:6px 0 12px;font-weight:500}
+button{border:1px solid #52668c;border-radius:8px;font:bold 15px/1.3 system-ui;color:#eef8ff;padding:9px 13px;cursor:pointer;background:#243754}
+button:hover{border-color:#ffce72;color:#ffe8ad}
+button[aria-pressed=true]{background:#ffcb56;color:#241637;border-color:#ffea98}
+nav{gap:5px}
+#navs{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#worlds{display:grid;grid-template-columns:repeat(8,1fr)}
+#worlds button{padding:8px 12px}
+#worlds button[aria-pressed=true]{background:#79ebdc;border-color:#b5fff8;color:#162d4a}
+#tabs{display:grid;grid-template-columns:repeat(4,1fr)}
+#tabs button{padding:8px 12px}
+#title{display:grid;gap:4px}
+section{justify-content:space-between;margin-top:22px}
+#places{display:flex;gap:5px;flex-wrap:wrap}
+#places button{font-size:14px;padding:7px 10px}
+#places button.star{color:#ffdc67}
+#places button.gate{color:#ff9ebe}
+#places button[aria-pressed=true]{background:#e6ffff;color:#172444}
+#port{width:100%;overflow-x:auto;scrollbar-color:#eeaa50 #2b3353;cursor:grab;overscroll-behavior-x:contain}
+#port:active{cursor:grabbing}
+#land{image-rendering:pixelated;height:clamp(240px,51vh,620px);display:block;user-select:none;pointer-events:none}
+#strip{position:relative;margin-top:12px;cursor:crosshair;touch-action:none;overflow:hidden;user-select:none}
+#whole{width:100%;display:block;pointer-events:none;image-rendering:pixelated}
+#viewport{position:absolute;top:0;bottom:0;border:3px solid #fff5b4;box-shadow:0 0 0 2000px #0f112891;pointer-events:none}
+#port,#strip{border-radius:10px;border:2px solid #495975}
+@media(max-width:660px){
+  header{gap:9px}nav{width:100%;display:grid;grid-template-columns:repeat(4,1fr)}
+  #navs{width:100%}#worlds button,#tabs button{padding:6px 1px}
+  button{padding:7px 6px}#places button{padding:7px;font-size:13px}
+  p{font-size:12px}#land{height:32vh}#whole{min-height:56px}
+}
+@media(max-height:510px){
+  body{padding:8px 12px}small{display:none}header{padding-bottom:6px}h1,h2{font-size:16px}
+  nav button,#places button{padding:4px 9px;font-size:12px}section{margin-top:6px}p{font-size:11px;margin:3px 0}
+  #worlds button,#tabs button{padding:5px 9px}
+  #land{height:48vh}#strip{margin-top:5px}#whole{height:18vh}
+}
+</style>
+<header>
+  <div><small>PIKO PEAK &nbsp; / &nbsp; KoZay <em>♥</em> MaK</small><h1>Lantern Trails</h1></div>
+  <div id="navs">
+    <nav id="worlds" aria-label="World ရွေးရန်"></nav>
+    <nav id="tabs" aria-label="အဆင့်ရွေးရန်"></nav>
+  </div>
+</header>
+<section>
+  <div id="title"><small id="chapter"></small><h2 id="heading"></h2></div>
+  <div id="places"></div>
+</section>
+<p>မြေပုံကို ဘယ်ညာ ဆွဲကြည့်ပါ။ ကြယ်၊ ဂူဝနဲ့ အလံရှိတဲ့ နေရာတွေကို ခလုတ်နှိပ်ပြီး တန်းသွားကြည့်နိုင်ပါတယ်။</p>
+<div id="port" tabindex="0" aria-label="လမ်းကြောင်းအကျယ်ချဲ့ကြည့်ရန်"><img id="land" alt="" draggable="false"></div>
+<div id="strip"><img id="whole" alt="" draggable="false"><div id="viewport"></div></div>
+<script>
+'use strict';
+const maps=/*STAGES*/[];
+const $=id=>document.getElementById(id);
+const port=$('port'),strip=$('strip'),viewport=$('viewport');
+function select(container,active){
+  for(const b of container.children)b.setAttribute('aria-pressed',String(b===active));
+}
+function button(container,name,fn){
+  const b=document.createElement('button');
+  b.textContent=name;
+  b.onclick=()=>{select(container,b);fn();};
+  container.append(b);
+  return b;
+}
+function sync(){
+  viewport.style.left=100*port.scrollLeft/port.scrollWidth+'%';
+  viewport.style.width=100*port.clientWidth/port.scrollWidth+'%';
+}
+function centerOn(ratio){
+  port.scrollLeft=port.scrollWidth*ratio-port.clientWidth/2;
+  sync();
+}
+function show(stage){
+  $('chapter').textContent=stage.world;
+  $('heading').textContent=stage.code+'   '+stage.name;
+  for(const id of ['land','whole'])$(id).src=stage.image;
+  $('land').alt=stage.name;
+  $('places').replaceChildren();
+  for(const [name,x] of stage.stops){
+    const b=button($('places'),name,()=>centerOn(x/stage.width));
+    if(name[0]==='★')b.className='star';
+    if(name==='Gate')b.className='gate';
+  }
+  port.scrollLeft=0;sync();
+}
+$('land').onload=sync;
+port.onscroll=sync;
+window.onresize=sync;
+let drag;
+port.onpointerdown=e=>{
+  select($('places'),null);
+  if(e.pointerType!=='mouse')return;
+  drag=port.scrollLeft+e.clientX;
+  port.setPointerCapture(e.pointerId);
+};
+port.onpointermove=e=>{
+  if(port.hasPointerCapture(e.pointerId)&&e.pointerType==='mouse')port.scrollLeft=drag-e.clientX;
+};
+function pan(e){
+  const r=strip.getBoundingClientRect();
+  select($('places'),null);
+  centerOn((e.clientX-r.left)/r.width);
+}
+strip.onpointerdown=e=>{strip.setPointerCapture(e.pointerId);pan(e);};
+strip.onpointermove=e=>{if(strip.hasPointerCapture(e.pointerId))pan(e);};
+for(let i=0;i<maps.length;i+=4){
+  const b=button($('worlds'),1+i/4,()=>{
+    $('tabs').replaceChildren();
+    for(const m of maps.slice(i,i+4))button($('tabs'),m.code,()=>show(m));
+    $('tabs').firstChild.click();
+  });
+  b.title='World '+(1+i/4)+' · '+maps[i].world;
+}
+$('worlds').firstChild.click();
+</script>
+</html>
